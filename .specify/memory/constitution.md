@@ -1,55 +1,66 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+SYNC IMPACT REPORT
+Version change: 1.0.0 to 2.0.0 (MINOR: new principles added/expanded guidance)
+
+Modified principles (template placeholder to concrete):
+- I. Luau Strict Mode: All scripts must use --!strict Luau typing discipline
+- II. Rojo Synced Project Structure: All code under src/ synced via default.project.json
+- III. Server-Authoritative Economy: Server is sole authority for economic values
+- IV. Centralized Game Config: All tunable values centralized in GameConfig.luau
+- V. Roblox Studio MCP Best Practices: Check MCP skills before writing code
+
+Added sections (template placeholders to concrete):
+- Security Requirements: Server-authoritative security model
+- Development Workflow: MCP best practices compliance
+
+Removed sections: N/A
+
+Templates requiring updates:
+- .specify/templates/plan-template.md: Constitution Check gate needs alignment review
+- .specify/templates/spec-template.md: Scope/requirements alignment may need updates
+- .specify/templates/tasks-template.md: Task categorization should reflect new principle types
+
+Follow-up TODOs:
+- PRINCIPLE_6 slot intentionally deferred (project uses 5 principles; template slot retained for future expansion)
+- Ratification date 2026-12-18 confirmed as original project adoption date
+-->
+# NeonHeist Constitution
+<!-- Spec Constitution for NeonHeist Roblox heist-simulator game, version 2.0.0 -->
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Luau Strict Mode
+All scripts must use `--!strict` Luau typing discipline. No untyped scripts are permitted in the codebase. This ensures type safety, catches errors at parse time, and maintains code quality across the project.
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+### II. Rojo Synced Project Structure
+All code must reside under the `src/` directory and be synced via `default.project.json`. Mapping is strictly enforced: `src/shared` → ReplicatedStorage, `src/server` → ServerScriptService, `src/client` → StarterPlayerScripts. No rogue instances outside the sync mechanism.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+### III. Server-Authoritative Economy
+The server is the sole authority for all economic values (cash, rebirths, core counts). Client input for cash, core values, or collection operations must never be trusted. All remote events/functions handling these values must validate on the server before applying changes.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### IV. Centralized Game Config
+All tunable values (spawn intervals, core types, colors, cash values, max cores) must be centralized in `src/shared/GameConfig.luau`. No hardcoded constants for gameplay parameters; all values must be sourced from the config module.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### V. Roblox Studio MCP Best Practices
+Before writing any Roblox code, check the connected Roblox Studio MCP skills and best practices. Scripts must be modular, lightweight, and free of memory leaks. Use MCP tools to validate patterns and avoid anti-patterns.
 
-### [PRINCIPLE_6_NAME]
+### VI
+Constitution versioning and breaking change policy are maintained in the Governance section below. These five principles form the active guidance set for NeonHeist development.
 
+## Security Requirements
 
-[PRINCIPLE__DESCRIPTION]
+The server is the authoritative source for all game economy and spawning operations. Remote events must validate client input before applying any changes to player cash, core values, or collection state. Exploit prevention measures must be implemented at the server level. Client-side scripts must not contain logic that modifies core game economics.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+## Development Workflow
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
-
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
-
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+All Roblox scripts must follow the connected Roblox Studio MCP skills and best practices checklist before implementation. Scripts must be modular and lightweight, with careful attention to memory management and leak prevention. Code reviews must verify compliance with constitution principles. MCP tooling must be used to validate patterns and avoid anti-patterns.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+**Version**: 2.0.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-19
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Amendment Procedure**: All pull requests must verify compliance with constitution principles before merge. Complexity and scope changes must be justified in the PR description. Amendments require documentation, approval, and a migration plan for any principle changes.
+
+**Versioning Policy**: Semantic versioning (MAJOR.MINOR.PATCH) applies to constitution updates. MAJOR: backward incompatible governance/principle removals or redefinitions. MINOR: new principle/section added or materially expanded guidance. PATCH: clarifications, wording, typo fixes, non-semantic refinements.
+
+**Compliance Review**: Regular review of constitution adherence during code reviews and before releases. All principles are declarative and testable. Vague language ("should") must be replaced with MUST/SHOULD rationale where appropriate.

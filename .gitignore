@@ -1,0 +1,24 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+.vscode/
+.idea/
+
+# Roblox / Rojo build artifacts
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxm
+*.rbxmx
+/build/
+
+# Local workflow artifacts
+.git/
+history/
+specs/001-*/
+specs/002-*/
+specs/003-*/
+specs/004-*/
+specs/005-*/
