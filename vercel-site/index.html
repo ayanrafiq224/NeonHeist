@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Heist — Roblox Simulator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #12183a, #060814 70%);
+      color: #f1f5ff;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      max-width: 680px;
+      width: 100%;
+      background: rgba(16, 22, 52, 0.85);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      border-radius: 18px;
+      padding: 40px 32px;
+      box-shadow: 0 0 40px rgba(0, 240, 255, 0.12);
+      text-align: center;
+    }
+    .badge {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #00f0ff;
+      border: 1px solid rgba(0, 240, 255, 0.4);
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 42px;
+      margin-bottom: 12px;
+      color: #ffffff;
+      text-shadow: 0 0 18px rgba(0, 240, 255, 0.5);
+    }
+    p {
+      color: #c7d2f0;
+      line-height: 1.6;
+      margin-bottom: 28px;
+      font-size: 16px;
+    }
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 30px;
+      text-align: left;
+    }
+    .feat {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+      color: #dde6ff;
+    }
+    .feat strong { color: #00f0ff; display: block; margin-bottom: 4px; }
+    .actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .btn {
+      text-decoration: none;
+      padding: 13px 24px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 15px;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-2px); opacity: 0.92; }
+    .btn-primary {
+      background: linear-gradient(135deg, #00f0ff, #4f46e5);
+      color: #050814;
+    }
+    .btn-secondary {
+      background: transparent;
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    footer {
+      margin-top: 28px;
+      font-size: 13px;
+      color: #8fa0cc;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <span class="badge">Roblox Simulator • Luau &amp; Rojo</span>
+    <h1>Neon Heist</h1>
+    <p>
+      Steal glowing cores, dodge 4 symmetric sweeping security lasers, manage your carry weight,
+      upgrade your Bag &amp; Speed, and cash out at the central DepositZone!
+    </p>
+    <section class="features">
+      <div class="feat"><strong>Core Tiers</strong>Common, Rare &amp; Epic cores with weight-based risk.</div>
+      <div class="feat"><strong>Laser Hazards</strong>4 symmetric rotating beams around the arena.</div>
+      <div class="feat"><strong>Upgrades &amp; HUD</strong>Clean HUD with Cash, Bag &amp; progression upgrades.</div>
+    </section>
+    <div class="actions">
+      <a class="btn btn-primary" href="https://www.roblox.com/games/138922049235168" target="_blank" rel="noopener">Play on Roblox</a>
+      <a class="btn btn-secondary" href="https://github.com/ayanrafiq224/NeonHeist" target="_blank" rel="noopener">View on GitHub</a>
+    </div>
+    <footer>Built with Luau, Rojo 7.8.0 &amp; SpecKit Plus Workflow</footer>
+  </main>
+</body>
+</html>
