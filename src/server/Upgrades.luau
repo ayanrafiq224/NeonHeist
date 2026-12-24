@@ -1,20 +1,23 @@
 --!strict
 -- Upgrades.luau: auto-created Neon upgrade pads near the DepositZone with
--- debounced ProximityPrompt purchases, server-authoritative Cash deduction,
--- overhead BillboardGui labels, and per-player session upgrade levels.
--- Reads tuning from GameConfig.Upgrades and defers capacity/speed state to DepositZone.
+-- debounced ProximityPrompt purchases, server-authoritative Cash deduction
+-- through PlayerData, persisted bag/speed levels, Extra Bag gamepass bonus,
+-- and overhead BillboardGui labels.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GameConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameConfig"))
-local DepositZone = require(script.Parent:WaitForChild("DepositZone"))
+
+local serverRoot = script:FindFirstAncestor("Server") :: Instance
+local PlayerData = require(serverRoot:WaitForChild("PlayerData"))
+local Monetization = require(serverRoot:WaitForChild("Monetization"))
+local DepositZone = require(serverRoot:WaitForChild("DepositZone"))
+local Remotes = require(serverRoot:WaitForChild("Remotes"))
 
 local Upgrades = {}
 
 local initialized: boolean = false
-local bagLevelByPlayer: { [Player]: number } = {}
-local speedLevelByPlayer: { [Player]: number } = {}
 local lastPurchaseByPlayer: { [Player]: number } = {}
 
 local bagLabel: TextLabel? = nil
@@ -240,67 +243,18 @@ local function flashLabel(kind: "Bag" | "Speed", message: string)
 	end)
 end
 
-local function getCashValue(player: Player): IntValue?
-	local leaderstats = player:FindFirstChild("leaderstats")
-	if not leaderstats then
-		return nil
-	end
-	local cash = leaderstats:FindFirstChild("Cash")
-	if cash and cash:IsA("IntValue") then
-		return cash
-	end
-	return nil
-end
-
-local function handleBagPurchase(player: Player)
-	local config = GameConfig.Upgrades
-	local bagConfig = config.BagUpgradePad
-
-	local level = bagLevelByPlayer[player] or 0
-	local maxLevel = #bagConfig.LevelValues
-	if level >= maxLevel then
-		flashLabel("Bag", config.LabelMaxedText)
-		return
-	end
-
-	local cost = bagConfig.BaseCost + bagConfig.CostStep * level
-	local cash = getCashValue(player)
-	if not cash or cash.Value < cost then
-		flashLabel("Bag", string.format(config.InsufficientCashFormat, cost))
-		return
-	end
-
-	cash.Value -= cost
-	level += 1
-	bagLevelByPlayer[player] = level
-	DepositZone:setMaxBagSize(player, bagConfig.LevelValues[level])
-	DepositZone:updateWalkSpeed(player)
-	updateBagLabel(level)
-end
-
-local function handleSpeedPurchase(player: Player)
-	local config = GameConfig.Upgrades
-	local speedConfig = config.SpeedUpgradePad
+local function readBaseBagSize(level: number): number
 	local carryConfig = GameConfig.Core.Carry
-
-	local level = speedLevelByPlayer[player] or 0
-	local maxLevel = getMaxSpeedLevel()
-	if level >= maxLevel then
-		flashLabel("Speed", config.LabelMaxedText)
-		return
+	if level <= 0 then
+		return carryConfig.MaxBagSize
 	end
+	local bagConfig = GameConfig.Upgrades.BagUpgradePad
+	return bagConfig.LevelValues[level] or carryConfig.MaxBagSize
+end
 
-	local cost = speedConfig.BaseCost + speedConfig.CostStep * level
-	local cash = getCashValue(player)
-	if not cash or cash.Value < cost then
-		flashLabel("Speed", string.format(config.InsufficientCashFormat, cost))
-		return
-	end
-
-	cash.Value -= cost
-	level += 1
-	speedLevelByPlayer[player] = level
-
+local function applySpeedBonus(player: Player, level: number)
+	local speedConfig = GameConfig.Upgrades.SpeedUpgradePad
+	local carryConfig = GameConfig.Core.Carry
 	local maxBonus = speedConfig.MaxBaseWalkSpeed - carryConfig.BaseWalkSpeed
 	local bonus = level * speedConfig.SpeedBonusPerLevel
 	if bonus > maxBonus then
@@ -309,10 +263,94 @@ local function handleSpeedPurchase(player: Player)
 	if bonus < 0 then
 		bonus = 0
 	end
-
 	DepositZone:setSpeedBonus(player, bonus)
+end
+
+-- Public: Recompute and apply effective bag capacity for a player, including
+-- the Extra Bag gamepass bonus and any saved bag upgrade level.
+function Upgrades:recomputeBagCapacity(player: Player): number
+	local level = PlayerData:getBagLevel(player)
+	local baseSize = readBaseBagSize(level)
+	local bonusSlots = Monetization:getExtraBagSlots(player)
+	local effective = baseSize + bonusSlots
+	DepositZone:setMaxBagSize(player, effective)
+	return effective
+end
+
+local function handleBagPurchase(player: Player)
+	local config = GameConfig.Upgrades
+	local bagConfig = config.BagUpgradePad
+
+	if not PlayerData:isReady(player) then
+		PlayerData:waitForProfile(player, 2)
+	end
+	if not PlayerData:isReady(player) then
+		return
+	end
+
+	local level = PlayerData:getBagLevel(player)
+	local maxLevel = #bagConfig.LevelValues
+	if level >= maxLevel then
+		flashLabel("Bag", config.LabelMaxedText)
+		return
+	end
+
+	local cost = bagConfig.BaseCost + bagConfig.CostStep * level
+	if PlayerData:getCash(player) < cost then
+		flashLabel("Bag", string.format(config.InsufficientCashFormat, cost))
+		return
+	end
+	if not PlayerData:spendCash(player, cost) then
+		flashLabel("Bag", string.format(config.InsufficientCashFormat, cost))
+		return
+	end
+
+	local newLevel = PlayerData:setBagLevel(player, level + 1)
+	Upgrades:recomputeBagCapacity(player)
 	DepositZone:updateWalkSpeed(player)
-	updateSpeedLabel(level)
+	updateBagLabel(newLevel)
+	local notify = Remotes:getEvent("Notify")
+	if notify then
+		notify:FireClient(player, { kind = "Purchase", text = "" })
+	end
+end
+
+local function handleSpeedPurchase(player: Player)
+	local config = GameConfig.Upgrades
+	local speedConfig = config.SpeedUpgradePad
+
+	if not PlayerData:isReady(player) then
+		PlayerData:waitForProfile(player, 2)
+	end
+	if not PlayerData:isReady(player) then
+		return
+	end
+
+	local level = PlayerData:getSpeedLevel(player)
+	local maxLevel = getMaxSpeedLevel()
+	if level >= maxLevel then
+		flashLabel("Speed", config.LabelMaxedText)
+		return
+	end
+
+	local cost = speedConfig.BaseCost + speedConfig.CostStep * level
+	if PlayerData:getCash(player) < cost then
+		flashLabel("Speed", string.format(config.InsufficientCashFormat, cost))
+		return
+	end
+	if not PlayerData:spendCash(player, cost) then
+		flashLabel("Speed", string.format(config.InsufficientCashFormat, cost))
+		return
+	end
+
+	local newLevel = PlayerData:setSpeedLevel(player, level + 1)
+	applySpeedBonus(player, newLevel)
+	DepositZone:updateWalkSpeed(player)
+	updateSpeedLabel(newLevel)
+	local notify = Remotes:getEvent("Notify")
+	if notify then
+		notify:FireClient(player, { kind = "Purchase", text = "" })
+	end
 end
 
 local function tryPurchase(kind: "Bag" | "Speed", player: Player)
@@ -331,10 +369,23 @@ local function tryPurchase(kind: "Bag" | "Speed", player: Player)
 	end
 end
 
+local function onProfileReady(player: Player, profile: any)
+	if player.Parent == nil then
+		return
+	end
+	Upgrades:recomputeBagCapacity(player)
+	local speedLevel = profile.SpeedLevel or 0
+	applySpeedBonus(player, speedLevel)
+	DepositZone:updateWalkSpeed(player)
+	updateBagLabel(profile.BagLevel or 0)
+	updateSpeedLabel(speedLevel)
+end
+
 --[[
   Public: Initialize the upgrade pads (idempotent).
   - Reuses/creates Workspace.Upgrades and both Neon pads with prompts and labels.
-  - Connects debounced purchase handlers and PlayerRemoving cleanup once.
+  - Connects debounced purchase handlers, profile-ready application, and
+    gamepass ownership-changed recomputation.
 --]]
 function Upgrades:init()
 	if initialized then
@@ -377,9 +428,23 @@ function Upgrades:init()
 		tryPurchase("Speed", player)
 	end)
 
+	Monetization:registerOwnershipChangedCallback(function(player: Player, _passKey: string)
+		if player.Parent == nil or not PlayerData:isReady(player) then
+			return
+		end
+		Upgrades:recomputeBagCapacity(player)
+		DepositZone:updateWalkSpeed(player)
+	end)
+
+	Players.PlayerAdded:Connect(function(player: Player)
+		PlayerData:onProfileReady(player, onProfileReady)
+	end)
+
+	for _, player in Players:GetPlayers() do
+		PlayerData:onProfileReady(player, onProfileReady)
+	end
+
 	Players.PlayerRemoving:Connect(function(player: Player)
-		bagLevelByPlayer[player] = nil
-		speedLevelByPlayer[player] = nil
 		lastPurchaseByPlayer[player] = nil
 	end)
 end

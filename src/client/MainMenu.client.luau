@@ -17,6 +17,15 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 local menuConfig = GameConfig.Menu
 local style = menuConfig.Style
+local levelsConfig = GameConfig.Levels
+local remotesConfig = GameConfig.Remotes
+local mobileConfig = GameConfig.Mobile
+
+local LevelSelect = require(script.Parent:WaitForChild("LevelSelect"))
+local ShopPanel = require(script.Parent:WaitForChild("ShopPanel"))
+
+local levelSelect = LevelSelect.getOrCreate(playerGui)
+local shopPanel = ShopPanel.getOrCreate(playerGui)
 
 -- Per-client session state
 local menuOpen = true
@@ -25,6 +34,8 @@ local transitioning = false
 local cleanedUp = false
 local chatHidden = false
 local toastToken = 0
+local enteredHeistFired = false
+local enteredHeistRemote: RemoteEvent? = nil
 
 local loadingTween: Tween? = nil
 local barCollapseTween: Tween? = nil
@@ -40,6 +51,7 @@ local loadingCompletedConnection: RBXScriptConnection? = nil
 local destroyingConnection: RBXScriptConnection? = nil
 local guiDestroyingConnection: RBXScriptConnection? = nil
 local scriptDestroyingConnection: RBXScriptConnection? = nil
+local menuOpenConnection: RBXScriptConnection? = nil
 local movementLockConnections: { RBXScriptConnection } = {}
 local hookedHumanoid: Humanoid? = nil
 
@@ -293,7 +305,7 @@ playScale.Parent = playButton
 
 local toastLabel = Instance.new("TextLabel")
 toastLabel.Name = "Toast"
-toastLabel.LayoutOrder = 6
+toastLabel.LayoutOrder = 7
 toastLabel.Size = UDim2.new(0.9, 0, 0, 28)
 toastLabel.BackgroundColor3 = style.ToastColor
 toastLabel.BackgroundTransparency = 1
@@ -390,7 +402,7 @@ end
 -- Row space is reserved from the start; buttons themselves stay hidden until loading completes.
 local secondaryRow = Instance.new("Frame")
 secondaryRow.Name = "SecondaryRow"
-secondaryRow.LayoutOrder = 5
+secondaryRow.LayoutOrder = 6
 secondaryRow.Size = UDim2.new(0.9, 0, 0, 36)
 secondaryRow.BackgroundTransparency = 1
 secondaryRow.BorderSizePixel = 0
@@ -436,13 +448,58 @@ for index, label in menuConfig.SecondaryButtons do
 	secondaryStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	secondaryStroke.Parent = secondaryButton
 
+	local isShopButton = string.lower(buttonLabel) == "shop"
 	secondaryButton.Activated:Connect(function()
-		showComingSoon()
+		if isShopButton then
+			if cleanedUp or not loadingComplete then
+				return
+			end
+			levelSelect:Hide()
+			shopPanel:Show()
+		else
+			showComingSoon()
+		end
 	end)
 
 	table.insert(secondaryButtons, secondaryButton)
 	table.insert(secondaryStrokes, secondaryStroke)
 end
+
+-- Shared level selection panel trigger; revealed with the secondary pills.
+local levelSelectButton = Instance.new("TextButton")
+levelSelectButton.Name = "LevelSelectButton"
+levelSelectButton.LayoutOrder = 5
+levelSelectButton.Size = UDim2.new(0.66, 0, 0, 34)
+levelSelectButton.BackgroundColor3 = style.SecondaryColor
+levelSelectButton.BackgroundTransparency = 1
+levelSelectButton.BorderSizePixel = 0
+levelSelectButton.AutoButtonColor = false
+levelSelectButton.Font = Enum.Font.GothamSemibold
+levelSelectButton.Text = levelsConfig.PanelTitle
+levelSelectButton.TextColor3 = style.SecondaryTextColor
+levelSelectButton.TextTransparency = 1
+levelSelectButton.TextScaled = true
+levelSelectButton.Visible = false
+levelSelectButton.Parent = panel
+
+local levelSelectCorner = Instance.new("UICorner")
+levelSelectCorner.CornerRadius = style.SecondaryCornerRadius
+levelSelectCorner.Parent = levelSelectButton
+
+local levelSelectStroke = Instance.new("UIStroke")
+levelSelectStroke.Color = style.SecondaryStrokeColor
+levelSelectStroke.Thickness = style.SecondaryStrokeThickness
+levelSelectStroke.Transparency = 1
+levelSelectStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+levelSelectStroke.Parent = levelSelectButton
+
+levelSelectButton.Activated:Connect(function()
+	if cleanedUp or not loadingComplete then
+		return
+	end
+	shopPanel:Hide()
+	levelSelect:Toggle()
+end)
 
 --[[ Helpers ]]
 local function getCurrentHumanoid(): Humanoid?
@@ -601,6 +658,52 @@ local function restoreMovement()
 	end
 end
 
+--[[ EnteredHeist handoff signal (sent once, gracefully no-op if missing) ]]
+local function resolveEnteredHeistRemote(): RemoteEvent?
+	if enteredHeistRemote and enteredHeistRemote.Parent then
+		return enteredHeistRemote
+	end
+	enteredHeistRemote = nil
+	local folder = ReplicatedStorage:FindFirstChild(remotesConfig.FolderName)
+	if not folder or not folder:IsA("Folder") then
+		return nil
+	end
+	local remote = folder:FindFirstChild(remotesConfig.EnteredHeist)
+	if remote and remote:IsA("RemoteEvent") then
+		enteredHeistRemote = remote
+		return remote
+	end
+	return nil
+end
+
+local function fireEnteredHeistOnce()
+	if enteredHeistFired then
+		return
+	end
+	enteredHeistFired = true
+	local remote = resolveEnteredHeistRemote()
+	if remote then
+		remote:FireServer()
+		return
+	end
+	task.spawn(function()
+		local folderOk, folder = pcall(function()
+			return ReplicatedStorage:WaitForChild(remotesConfig.FolderName, 5)
+		end)
+		if not folderOk or not folder or not folder:IsA("Folder") then
+			return
+		end
+		local childOk, child = pcall(function()
+			return folder:WaitForChild(remotesConfig.EnteredHeist, 5)
+		end)
+		if not childOk or not child or not child:IsA("RemoteEvent") then
+			return
+		end
+		enteredHeistRemote = child
+		child:FireServer()
+	end)
+end
+
 --[[ Idempotent cleanup ]]
 local function cleanup()
 	if cleanedUp then
@@ -608,6 +711,8 @@ local function cleanup()
 	end
 	cleanedUp = true
 	menuOpen = false
+	levelSelect:Hide()
+	shopPanel:Destroy()
 
 	restoreChat()
 
@@ -661,6 +766,9 @@ local function cleanup()
 	disconnectConnection(scriptDestroyingConnection)
 	scriptDestroyingConnection = nil
 
+	disconnectConnection(menuOpenConnection)
+	menuOpenConnection = nil
+
 	if gui and gui.Parent then
 		gui:Destroy()
 	end
@@ -688,11 +796,60 @@ local function onPlayActivated()
 	tween.Completed:Once(function(playbackState: Enum.PlaybackState)
 		if playbackState == Enum.PlaybackState.Completed then
 			fadeTween = nil
-			cleanup()
+			fireEnteredHeistOnce()
+			menuOpen = false
+			transitioning = false
+			if pulseTween then
+				pulseTween:Cancel()
+				pulseTween = nil
+			end
+			playScale.Scale = 1
+			cancelToastTween()
+			levelSelect:Hide()
+			shopPanel:Hide()
+			root.GroupTransparency = 1
+			gui.Enabled = false
 		end
 	end)
 	tween:Play()
 end
+
+--[[ Return-to-menu support (HUD MENU button sets the player attribute) ]]
+local function reopenMenu()
+	if cleanedUp or not gui or not gui.Parent then
+		return
+	end
+	if player:GetAttribute("NeonHeistOpenMenu") == true then
+		player:SetAttribute("NeonHeistOpenMenu", false)
+	end
+	levelSelect:Hide()
+	shopPanel:Hide()
+	enteredHeistFired = false
+	transitioning = false
+	if fadeTween then
+		fadeTween:Cancel()
+		fadeTween = nil
+	end
+	root.GroupTransparency = 0
+	playButton.Visible = true
+	playButton.BackgroundTransparency = 0
+	playButton.TextTransparency = 0
+	playStroke.Transparency = style.PanelStrokeTransparency
+	playTextStroke.Transparency = style.PrimaryTextStrokeTransparency
+	menuOpen = true
+	gui.Enabled = true
+	hideChat()
+	applyMovementLock()
+	restoreDefaultCamera()
+	startCameraShowcase()
+	startPulse()
+end
+
+menuOpenConnection = player:GetAttributeChangedSignal("NeonHeistOpenMenu"):Connect(function()
+	if player:GetAttribute("NeonHeistOpenMenu") == true then
+		reopenMenu()
+	end
+end)
 
 playButton.Activated:Connect(function()
 	onPlayActivated()
@@ -735,6 +892,22 @@ local function revealSecondaryButtons()
 			strokeTween:Play()
 		end
 	end
+
+	if cleanedUp or levelSelectButton.Parent == nil then
+		return
+	end
+	levelSelectButton.Visible = true
+	local levelButtonTween = TweenService:Create(levelSelectButton, showInfo, {
+		BackgroundTransparency = style.SecondaryTransparency,
+		TextTransparency = 0,
+	})
+	table.insert(secondaryTweens, levelButtonTween)
+	levelButtonTween:Play()
+	local levelStrokeTween = TweenService:Create(levelSelectStroke, showInfo, {
+		Transparency = style.SecondaryStrokeTransparency,
+	})
+	table.insert(secondaryTweens, levelStrokeTween)
+	levelStrokeTween:Play()
 end
 
 local function revealPlayButton()
@@ -833,6 +1006,10 @@ end
 --[[ Startup ]]
 hideChat()
 applyMovementLock()
+local existingMobileControls = playerGui:FindFirstChild(mobileConfig.GuiName)
+if existingMobileControls and existingMobileControls:IsA("ScreenGui") then
+	existingMobileControls.Enabled = false
+end
 
 characterAddedConnection = player.CharacterAdded:Connect(function(character: Model)
 	if not menuOpen or cleanedUp then
@@ -860,6 +1037,8 @@ characterAddedConnection = player.CharacterAdded:Connect(function(character: Mod
 end)
 
 destroyingConnection = player.Destroying:Connect(function()
+	levelSelect:Destroy()
+	shopPanel:Destroy()
 	cleanup()
 end)
 
@@ -868,6 +1047,8 @@ guiDestroyingConnection = gui.Destroying:Connect(function()
 end)
 
 scriptDestroyingConnection = script.Destroying:Connect(function()
+	levelSelect:Destroy()
+	shopPanel:Destroy()
 	cleanup()
 end)
 

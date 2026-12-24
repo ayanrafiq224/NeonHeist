@@ -423,7 +423,132 @@ local securityLasersConfig: SecurityLasersConfig = {
 
 GameConfig.SecurityLasers = securityLasersConfig
 
--- Live HUD Config (006-arena-risk-upgrades)
+-- Live HUD Config (006-arena-risk-upgrades, 007-timer-levels-saving)
+type HudTimerConfig = {
+	AnchorPoint: Vector2,
+	Position: UDim2,
+	Size: UDim2,
+	BackgroundColor: Color3,
+	BackgroundTransparency: number,
+	CornerRadius: UDim,
+	Font: Enum.Font,
+	TextSize: number,
+	TextColor: Color3,
+	WarningColor: Color3,
+	SurgeIndicatorColor: Color3,
+}
+
+type HudLevelBadgeConfig = {
+	Position: UDim2,
+	Size: UDim2,
+	TextFormat: string,
+	ProgressFormat: string,
+	ClearedText: string,
+	LockedTextFormat: string,
+	BackgroundColor: Color3,
+	BackgroundTransparency: number,
+	TextColor: Color3,
+	ClearedColor: Color3,
+	CornerRadius: UDim,
+	Font: Enum.Font,
+	TextSize: number,
+}
+
+type HudSurgeConfig = {
+	AnchorPoint: Vector2,
+	Position: UDim2,
+	Size: UDim2,
+	TextSize: number,
+	Color: Color3,
+	BackgroundColor: Color3,
+	BackgroundTransparency: number,
+	Font: Enum.Font,
+}
+
+type HudStreakConfig = {
+	AnchorPoint: Vector2,
+	Position: UDim2,
+	Size: UDim2,
+	Format: string,
+	TextColor: Color3,
+	BackgroundColor: Color3,
+	BackgroundTransparency: number,
+	TextSize: number,
+	CornerRadius: UDim,
+	Font: Enum.Font,
+}
+
+type HudSummaryConfig = {
+	AnchorPoint: Vector2,
+	Position: UDim2,
+	Size: UDim2,
+	BackgroundColor: Color3,
+	BackgroundTransparency: number,
+	StrokeColor: Color3,
+	TextColor: Color3,
+	TitleColor: Color3,
+	SoCloseColor: Color3,
+	TitleText: string,
+	CashEarnedFormat: string,
+	CoresDepositedFormat: string,
+	LevelProgressFormat: string,
+	BestScoreFormat: string,
+	BonusStreakFormat: string,
+	SoCloseFormat: string,
+	PlayAgainText: string,
+	LevelCompleteTitle: string,
+	NextLevelText: string,
+	MenuText: string,
+	NewBestText: string,
+	DisplaySeconds: number,
+	CornerRadius: UDim,
+	Font: Enum.Font,
+	TextSize: number,
+	Padding: number,
+	Gap: number,
+}
+
+type HudFeedbackConfig = {
+	VignetteColor: Color3,
+	VignetteBackgroundTransparency: number,
+	VignetteStrokeTransparency: number,
+	VignetteThickness: number,
+	VignetteFlashSeconds: number,
+	ShakeDurationSeconds: number,
+	ShakeMagnitude: number,
+}
+
+type HudMuteConfig = {
+	AnchorPoint: Vector2,
+	Position: UDim2,
+	Size: UDim2,
+	TextSize: number,
+	OnText: string,
+	OffText: string,
+	BackgroundColor: Color3,
+	BackgroundTransparency: number,
+	TextColor: Color3,
+	MutedTextColor: Color3,
+	CornerRadius: UDim,
+	StrokeColor: Color3,
+	StrokeTransparency: number,
+	Font: Enum.Font,
+}
+
+type HudExtraTimeOfferConfig = {
+	AnchorPoint: Vector2,
+	Position: UDim2,
+	Size: UDim2,
+	Text: string,
+	TextSize: number,
+	BackgroundColor: Color3,
+	BackgroundTransparency: number,
+	TextColor: Color3,
+	StrokeColor: Color3,
+	CornerRadius: UDim,
+	Font: Enum.Font,
+}
+
 type HudConfig = {
 	GuiName: string,
 	MenuGuiName: string,
@@ -451,6 +576,14 @@ type HudConfig = {
 	CashFormat: string,
 	BagFormat: string,
 	DefaultBagSize: number,
+	Timer: HudTimerConfig,
+	LevelBadge: HudLevelBadgeConfig,
+	Surge: HudSurgeConfig,
+	Streak: HudStreakConfig,
+	Summary: HudSummaryConfig,
+	Feedback: HudFeedbackConfig,
+	Mute: HudMuteConfig,
+	ExtraTimeOffer: HudExtraTimeOfferConfig,
 }
 
 local hudConfig: HudConfig = {
@@ -461,7 +594,7 @@ local hudConfig: HudConfig = {
 	BagCountValueName = "BagCount",
 	MaxBagSizeValueName = "MaxBagSize",
 	PanelAnchorPoint = Vector2.new(0, 0),
-	PanelPosition = UDim2.new(0, 16, 0, 72),
+	PanelPosition = UDim2.new(0, 16, 0, 16),
 	PanelSize = UDim2.new(0, 190, 0, 78),
 	PanelColor = Color3.fromRGB(8, 12, 26),
 	PanelTransparency = 0.25,
@@ -480,6 +613,123 @@ local hudConfig: HudConfig = {
 	CashFormat = "CASH: $%d",
 	BagFormat = "BAG: %d/%d",
 	DefaultBagSize = GameConfig.Core.Carry.MaxBagSize,
+	Timer = {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 16),
+		Size = UDim2.new(0, 170, 0, 46),
+		BackgroundColor = Color3.fromRGB(8, 12, 26),
+		BackgroundTransparency = 0.2,
+		CornerRadius = UDim.new(0, 12),
+		Font = Enum.Font.GothamBold,
+		TextSize = 28,
+		TextColor = Color3.fromRGB(225, 245, 255),
+		WarningColor = Color3.fromRGB(255, 80, 70),
+		SurgeIndicatorColor = Color3.fromRGB(255, 80, 70),
+	},
+	LevelBadge = {
+		Position = UDim2.new(0.5, 0, 0, 68),
+		Size = UDim2.new(0, 260, 0, 42),
+		TextFormat = "LEVEL %d",
+		ProgressFormat = "$%d / $%d",
+		ClearedText = "LEVEL CLEARED",
+		LockedTextFormat = "LOCKED — Reach $%d in a shift",
+		BackgroundColor = Color3.fromRGB(8, 12, 26),
+		BackgroundTransparency = 0.25,
+		TextColor = Color3.fromRGB(170, 230, 255),
+		ClearedColor = Color3.fromRGB(0, 255, 170),
+		CornerRadius = UDim.new(0, 12),
+		Font = Enum.Font.GothamBold,
+		TextSize = 16,
+	},
+	Surge = {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 116),
+		Size = UDim2.new(0, 190, 0, 26),
+		TextSize = 16,
+		Color = Color3.fromRGB(255, 80, 70),
+		BackgroundColor = Color3.fromRGB(30, 4, 8),
+		BackgroundTransparency = 0.25,
+		Font = Enum.Font.GothamBold,
+	},
+	Streak = {
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.new(0, 16, 0, 100),
+		Size = UDim2.new(0, 200, 0, 30),
+		Format = "STREAK x%.2f",
+		TextColor = Color3.fromRGB(255, 215, 0),
+		BackgroundColor = Color3.fromRGB(8, 12, 26),
+		BackgroundTransparency = 0.3,
+		TextSize = 16,
+		CornerRadius = UDim.new(0, 10),
+		Font = Enum.Font.GothamBold,
+	},
+	Summary = {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(0, 360, 0, 370),
+		BackgroundColor = Color3.fromRGB(8, 12, 26),
+		BackgroundTransparency = 0.12,
+		StrokeColor = Color3.fromRGB(0, 220, 255),
+		TextColor = Color3.fromRGB(225, 245, 255),
+		TitleColor = Color3.fromRGB(0, 255, 210),
+		SoCloseColor = Color3.fromRGB(255, 190, 90),
+		TitleText = "SHIFT SUMMARY",
+		CashEarnedFormat = "CASH EARNED: $%d",
+		CoresDepositedFormat = "CORES DEPOSITED: %d",
+		LevelProgressFormat = "LEVEL PROGRESS: $%d / $%d",
+		BestScoreFormat = "BEST SCORE: $%d",
+		BonusStreakFormat = "STREAK x%.2f  |  BONUS +$%d",
+		SoCloseFormat = "So close! $%d to go",
+		PlayAgainText = "PLAY AGAIN",
+		LevelCompleteTitle = "LEVEL COMPLETE",
+		NextLevelText = "NEXT LEVEL",
+		MenuText = "MENU",
+		NewBestText = "NEW BEST",
+		DisplaySeconds = 3,
+		CornerRadius = UDim.new(0, 16),
+		Font = Enum.Font.GothamBold,
+		TextSize = 20,
+		Padding = 18,
+		Gap = 8,
+	},
+	Feedback = {
+		VignetteColor = Color3.fromRGB(255, 30, 30),
+		VignetteBackgroundTransparency = 0.78,
+		VignetteStrokeTransparency = 0.2,
+		VignetteThickness = 90,
+		VignetteFlashSeconds = 0.45,
+		ShakeDurationSeconds = 0.35,
+		ShakeMagnitude = 0.5,
+	},
+	Mute = {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -16, 0, 16),
+		Size = UDim2.new(0, 120, 0, 40),
+		TextSize = 16,
+		OnText = "SOUND ON",
+		OffText = "SOUND OFF",
+		BackgroundColor = Color3.fromRGB(8, 12, 26),
+		BackgroundTransparency = 0.25,
+		TextColor = Color3.fromRGB(150, 220, 255),
+		MutedTextColor = Color3.fromRGB(255, 120, 120),
+		CornerRadius = UDim.new(0, 12),
+		StrokeColor = Color3.fromRGB(0, 200, 255),
+		StrokeTransparency = 0.45,
+		Font = Enum.Font.GothamBold,
+	},
+	ExtraTimeOffer = {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -16, 0, 64),
+		Size = UDim2.new(0, 150, 0, 44),
+		Text = "+15s EXTRA TIME",
+		TextSize = 16,
+		BackgroundColor = Color3.fromRGB(30, 8, 40),
+		BackgroundTransparency = 0.15,
+		TextColor = Color3.fromRGB(255, 210, 120),
+		StrokeColor = Color3.fromRGB(255, 170, 60),
+		CornerRadius = UDim.new(0, 12),
+		Font = Enum.Font.GothamBold,
+	},
 }
 
 GameConfig.Hud = hudConfig
@@ -645,6 +895,597 @@ local menuConfig: MenuConfig = {
 }
 
 GameConfig.Menu = menuConfig
+
+-- ============================================================================
+-- Phase 007 (007-timer-levels-saving) config blocks
+-- ============================================================================
+
+-- Levels Config (T001)
+type LaserSpeedProfile = "Slow" | "Normal" | "Fast" | "FastReversing"
+
+type LevelDefinition = {
+	Id: number,
+	DisplayName: string,
+	UnlockTarget: number,
+	ShiftSeconds: number,
+	LaserCount: number,
+	LaserSpeedProfile: LaserSpeedProfile,
+	SweepSeconds: number,
+	BeamPathIndexes: { number },
+	ReverseAtEndpoints: boolean,
+	OpposingStartOffset: number?,
+}
+
+type LevelsConfig = {
+	MaxLevel: number,
+	DefaultLevel: number,
+	Definitions: { [number]: LevelDefinition },
+	UnlockMessageFormat: string,
+	ClearedText: string,
+	LockedTextFormat: string,
+	ProgressFormat: string,
+	RespawnPosition: Vector3,
+	PanelTitle: string,
+	CurrentText: string,
+	SelectButtonText: string,
+	CloseButtonText: string,
+	TargetFormat: string,
+	DurationFormat: string,
+}
+
+local levelsConfig: LevelsConfig = {
+	MaxLevel = 4,
+	DefaultLevel = 1,
+	UnlockMessageFormat = "Reach $%d deposits in a shift to unlock %s",
+	ClearedText = "LEVEL CLEARED",
+	LockedTextFormat = "LOCKED — Reach $%d in a shift",
+	ProgressFormat = "$%d / $%d",
+	RespawnPosition = Vector3.new(0, 4, 0),
+	PanelTitle = "SELECT LEVEL",
+	CurrentText = "ACTIVE",
+	SelectButtonText = "SELECT",
+	CloseButtonText = "CLOSE",
+	TargetFormat = "Target: $%d",
+	DurationFormat = "%d seconds",
+	Definitions = {
+		[1] = {
+			Id = 1,
+			DisplayName = "Level 1",
+			UnlockTarget = 0,
+			ShiftSeconds = 60,
+			LaserCount = 2,
+			LaserSpeedProfile = "Slow",
+			SweepSeconds = 6.0,
+			BeamPathIndexes = { 1, 2 },
+			ReverseAtEndpoints = true,
+		},
+		[2] = {
+			Id = 2,
+			DisplayName = "Level 2",
+			UnlockTarget = 250,
+			ShiftSeconds = 60,
+			LaserCount = 4,
+			LaserSpeedProfile = "Normal",
+			SweepSeconds = 4.5,
+			BeamPathIndexes = { 1, 2, 3, 4 },
+			ReverseAtEndpoints = true,
+		},
+		[3] = {
+			Id = 3,
+			DisplayName = "Level 3",
+			UnlockTarget = 1000,
+			ShiftSeconds = 55,
+			LaserCount = 4,
+			LaserSpeedProfile = "Fast",
+			SweepSeconds = 3.0,
+			BeamPathIndexes = { 1, 2, 3, 4 },
+			ReverseAtEndpoints = true,
+		},
+		[4] = {
+			Id = 4,
+			DisplayName = "Level 4",
+			UnlockTarget = 3000,
+			ShiftSeconds = 50,
+			LaserCount = 4,
+			LaserSpeedProfile = "FastReversing",
+			SweepSeconds = 3.0,
+			BeamPathIndexes = { 1, 2, 3, 4 },
+			ReverseAtEndpoints = true,
+			OpposingStartOffset = 0.5,
+		},
+	},
+}
+
+GameConfig.Levels = levelsConfig
+
+-- Shift / Timer / Surge / Settlement Config (T002)
+type ShiftConfig = {
+	LobbyPhase: string,
+	ActivePhase: string,
+	SummaryPhase: string,
+	TickSeconds: number,
+	LaserSurgeThresholdSeconds: number,
+	LaserSurgeSpeedMultiplier: number,
+	SurgeDepositBonus: number,
+	SurgeBgmPlaybackSpeed: number,
+	PadEnterDebounceSeconds: number,
+	UndepositedSettleRatio: number,
+	SummarySeconds: number,
+	TimerFormat: string,
+	SurgeIndicatorText: string,
+	SurgeGlowColor: Color3,
+	SurgeGlowIntensity: number,
+	RespawnPosition: Vector3,
+	CashEarnedFormat: string,
+	CoresDepositedFormat: string,
+	LevelProgressFormat: string,
+	BestScoreFormat: string,
+	LevelClearedFormat: string,
+	LevelUnlockedFormat: string,
+	NextShiftText: string,
+}
+
+local shiftConfig: ShiftConfig = {
+	LobbyPhase = "Lobby",
+	ActivePhase = "Active",
+	SummaryPhase = "Summary",
+	TickSeconds = 0.2,
+	LaserSurgeThresholdSeconds = 15,
+	LaserSurgeSpeedMultiplier = 1.6,
+	SurgeDepositBonus = 1.25,
+	SurgeBgmPlaybackSpeed = 1.15,
+	PadEnterDebounceSeconds = 1.5,
+	UndepositedSettleRatio = 0.5,
+	SummarySeconds = 3,
+	TimerFormat = "%02d:%02d",
+	SurgeIndicatorText = "LASER SURGE",
+	SurgeGlowColor = Color3.fromRGB(255, 40, 40),
+	SurgeGlowIntensity = 2.5,
+	RespawnPosition = Vector3.new(0, 4, 0),
+	CashEarnedFormat = "CASH EARNED: $%d",
+	CoresDepositedFormat = "CORES DEPOSITED: %d",
+	LevelProgressFormat = "LEVEL PROGRESS: $%d / $%d",
+	BestScoreFormat = "BEST SCORE: $%d",
+	LevelClearedFormat = "LEVEL %d CLEARED",
+	LevelUnlockedFormat = "LEVEL %d UNLOCKED",
+	NextShiftText = "NEXT SHIFT STARTING...",
+}
+
+GameConfig.Shift = shiftConfig
+
+-- Retention: Streak, Personal Best, Milestones (T003)
+type MilestoneDefinition = {
+	Cores: number,
+	BonusCash: number,
+}
+
+type RetentionConfig = {
+	BaseMultiplier: number,
+	StreakStep: number,
+	MaxMultiplier: number,
+	StreakFormat: string,
+	Milestones: { MilestoneDefinition },
+	MilestoneNotifyFormat: string,
+	MilestoneResetUtcHour: number,
+	NewBestText: string,
+}
+
+local retentionConfig: RetentionConfig = {
+	BaseMultiplier = 1.0,
+	StreakStep = 0.25,
+	MaxMultiplier = 2.0,
+	StreakFormat = "STREAK x%.2f",
+	Milestones = {
+		{ Cores = 5, BonusCash = 100 },
+		{ Cores = 15, BonusCash = 400 },
+		{ Cores = 30, BonusCash = 1000 },
+	},
+	MilestoneNotifyFormat = "%d CORES: +$%d BONUS",
+	MilestoneResetUtcHour = 0,
+	NewBestText = "NEW BEST",
+}
+
+GameConfig.Retention = retentionConfig
+
+-- Persistence Config (T004)
+type PersistenceConfig = {
+	DataStoreName: string,
+	ReceiptStoreName: string,
+	ProfileVersion: number,
+	ProfileKeyPrefix: string,
+	ReceiptKeyPrefix: string,
+	MaxLoadAttempts: number,
+	MaxSaveAttempts: number,
+	BaseRetrySeconds: number,
+	BackoffMultiplier: number,
+	PeriodicSaveSeconds: number,
+	BindToCloseBudgetSeconds: number,
+	StudioFallbackMessage: string,
+	ReceiptClaimTimeoutSeconds: number,
+}
+
+local persistenceConfig: PersistenceConfig = {
+	DataStoreName = "NeonHeistPlayerProfiles_v1",
+	ReceiptStoreName = "NeonHeistReceiptLedger_v1",
+	ProfileVersion = 1,
+	ProfileKeyPrefix = "Player_",
+	ReceiptKeyPrefix = "Receipt_",
+	MaxLoadAttempts = 3,
+	MaxSaveAttempts = 3,
+	BaseRetrySeconds = 0.5,
+	BackoffMultiplier = 2,
+	PeriodicSaveSeconds = 90,
+	BindToCloseBudgetSeconds = 25,
+	StudioFallbackMessage = "DataStore unavailable; using in-memory session profile.",
+	ReceiptClaimTimeoutSeconds = 60,
+}
+
+GameConfig.Persistence = persistenceConfig
+
+-- Monetization Config (T005) -- all IDs default to 0 = safe no-op
+type GamepassDefinition = {
+	Id: number,
+	Name: string,
+	Description: string,
+	CashMultiplier: number?,
+	BonusSlots: number?,
+}
+
+type ProductDefinition = {
+	Id: number,
+	Name: string,
+	Description: string,
+	Seconds: number?,
+	OfferWindowSeconds: number?,
+	Cash: number?,
+	DurationSeconds: number?,
+	SpawnIntervalSeconds: number?,
+	MaxActiveCores: number?,
+	Rarity: string?,
+	ReviveCount: number?,
+	ShieldHits: number?,
+}
+
+type MonetizationConfig = {
+	Gamepasses: {
+		DoubleCash: GamepassDefinition,
+		ExtraBag: GamepassDefinition,
+	},
+	Products: {
+		ExtraTime: ProductDefinition,
+		InstantCash: ProductDefinition,
+		EpicCoreRain: ProductDefinition,
+		InstantRevive: ProductDefinition,
+		LaserShield: ProductDefinition,
+	},
+	ProductKeys: {
+		ExtraTime: string,
+		InstantCash: string,
+		EpicCoreRain: string,
+		InstantRevive: string,
+		LaserShield: string,
+	},
+	OwnershipCacheSeconds: number,
+	OwnershipFailureRetrySeconds: number,
+	MaxReceiptAttempts: number,
+	NoIdLabel: string,
+	ShopTitle: string,
+	BuyButtonText: string,
+	OwnedText: string,
+	ShopCloseText: string,
+	PurchaseSuccessFormat: string,
+	PurchaseFailedFormat: string,
+	OfferUnavailableMessage: string,
+	RequestRateLimitSeconds: number,
+	EpicRainAnnouncement: string,
+}
+
+local monetizationConfig: MonetizationConfig = {
+	Gamepasses = {
+		DoubleCash = {
+			Id = 0,
+			Name = "2x Cash Pass",
+			Description = "Permanently earns 2x Cash from core deposits (including streak bonuses) and milestone rewards.",
+			CashMultiplier = 2,
+		},
+		ExtraBag = {
+			Id = 0,
+			Name = "Extra Bag (+3 Slots)",
+			Description = "Permanently adds +3 maximum bag slots on top of your bag upgrades.",
+			BonusSlots = 3,
+		},
+	},
+	Products = {
+		ExtraTime = {
+			Id = 0,
+			Name = "+15s Extra Time",
+			Description = "Adds 15 seconds to the current shift. Offered only in the final 10 seconds.",
+			Seconds = 15,
+			OfferWindowSeconds = 10,
+		},
+		InstantCash = {
+			Id = 0,
+			Name = "Instant Cash Pack",
+			Description = "Adds a fixed $1,000 Cash immediately. Not doubled by 2x Cash Pass.",
+			Cash = 1000,
+		},
+		EpicCoreRain = {
+			Id = 0,
+			Name = "Server Epic Core Rain",
+			Description = "For 30 seconds, Epic cores spawn rapidly across the arena for everyone in the server.",
+			DurationSeconds = 30,
+			SpawnIntervalSeconds = 1,
+			MaxActiveCores = 12,
+			Rarity = "Epic",
+		},
+		InstantRevive = {
+			Id = 0,
+			Name = "Instant Revive",
+			Description = "Once per round, revives you and keeps your undeposited cores and Win Streak intact.",
+			ReviveCount = 1,
+		},
+		LaserShield = {
+			Id = 0,
+			Name = "Laser Shield",
+			Description = "Absorbs the next laser hit, keeping your carried cores and Win Streak safe.",
+			ShieldHits = 1,
+		},
+	},
+	ProductKeys = {
+		ExtraTime = "ExtraTime",
+		InstantCash = "InstantCash",
+		EpicCoreRain = "EpicCoreRain",
+		InstantRevive = "InstantRevive",
+		LaserShield = "LaserShield",
+	},
+	OwnershipCacheSeconds = 60,
+	OwnershipFailureRetrySeconds = 5,
+	MaxReceiptAttempts = 3,
+	NoIdLabel = "Unavailable",
+	ShopTitle = "SHOP",
+	BuyButtonText = "BUY",
+	OwnedText = "OWNED",
+	ShopCloseText = "CLOSE",
+	PurchaseSuccessFormat = "%s unlocked!",
+	PurchaseFailedFormat = "%s is unavailable.",
+	OfferUnavailableMessage = "Offer not available right now.",
+	RequestRateLimitSeconds = 1,
+	EpicRainAnnouncement = "SERVER EVENT: Server Epic Core Rain — Epic cores spawning for 30 seconds!",
+}
+
+GameConfig.Monetization = monetizationConfig
+
+-- Remotes Config (T006)
+type RemotesConfig = {
+	FolderName: string,
+	EnteredHeist: string,
+	ShiftState: string,
+	ProfileState: string,
+	RoundSummary: string,
+	Notify: string,
+	Announcement: string,
+	CollectRequest: string,
+	CollectResult: string,
+	SelectLevel: string,
+	RequestProductPurchase: string,
+	CoreRainState: string,
+	PlayAgain: string,
+	Events: { string },
+	Functions: { string },
+}
+
+local remotesConfig: RemotesConfig = {
+	FolderName = "NeonHeistRemotes",
+	EnteredHeist = "EnteredHeist",
+	ShiftState = "ShiftState",
+	ProfileState = "ProfileState",
+	RoundSummary = "RoundSummary",
+	Notify = "Notify",
+	Announcement = "Announcement",
+	CollectRequest = "CollectRequest",
+	CollectResult = "CollectResult",
+	SelectLevel = "SelectLevel",
+	RequestProductPurchase = "RequestProductPurchase",
+	CoreRainState = "CoreRainState",
+	PlayAgain = "PlayAgain",
+	Events = {
+		"EnteredHeist",
+		"ShiftState",
+		"ProfileState",
+		"RoundSummary",
+		"Notify",
+		"Announcement",
+		"CollectResult",
+		"CoreRainState",
+		"PlayAgain",
+	},
+	Functions = {
+		"CollectRequest",
+		"SelectLevel",
+		"RequestProductPurchase",
+	},
+}
+
+GameConfig.Remotes = remotesConfig
+
+-- Mobile On-Screen Controls Config (T008)
+type MobileConfig = {
+	EnabledByTouch: boolean,
+	GuiName: string,
+	SafePadding: number,
+	DPad: {
+		AnchorPoint: Vector2,
+		Position: UDim2,
+		ButtonSize: UDim2,
+		Offsets: { Up: Vector2, Down: Vector2, Left: Vector2, Right: Vector2 },
+	},
+	Jump: {
+		AnchorPoint: Vector2,
+		Position: UDim2,
+		Size: UDim2,
+	},
+	Collect: {
+		AnchorPoint: Vector2,
+		Position: UDim2,
+		Size: UDim2,
+	},
+	ButtonColor: Color3,
+	ButtonTransparency: number,
+	PressedTransparency: number,
+	StrokeColor: Color3,
+	StrokeTransparency: number,
+	StrokeThickness: number,
+	CornerRadius: UDim,
+	Font: Enum.Font,
+	TextSize: number,
+	TextColor: Color3,
+	DirectionLabels: { Up: string, Down: string, Left: string, Right: string, Jump: string, Collect: string },
+	FeedbackDurationSeconds: number,
+	FeedbackTextColor: Color3,
+	BagFullMessage: string,
+	NoCoreMessage: string,
+	CollectedMessage: string,
+	MoveDeadzone: number,
+}
+
+local mobileConfig: MobileConfig = {
+	EnabledByTouch = true,
+	GuiName = "MobileControlsGui",
+	SafePadding = 20,
+	DPad = {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 20, 1, -20),
+		ButtonSize = UDim2.new(0, 72, 0, 72),
+		Offsets = {
+			Up = Vector2.new(80, 0),
+			Down = Vector2.new(80, 160),
+			Left = Vector2.new(0, 80),
+			Right = Vector2.new(160, 80),
+		},
+	},
+	Jump = {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -20, 1, -20),
+		Size = UDim2.new(0, 92, 0, 92),
+	},
+	Collect = {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -20, 1, -124),
+		Size = UDim2.new(0, 96, 0, 96),
+	},
+	ButtonColor = Color3.fromRGB(8, 12, 26),
+	ButtonTransparency = 0.25,
+	PressedTransparency = 0.05,
+	StrokeColor = Color3.fromRGB(0, 220, 255),
+	StrokeTransparency = 0.35,
+	StrokeThickness = 2,
+	CornerRadius = UDim.new(0, 16),
+	Font = Enum.Font.GothamBold,
+	TextSize = 20,
+	TextColor = Color3.fromRGB(220, 245, 255),
+	DirectionLabels = {
+		Up = "▲",
+		Down = "▼",
+		Left = "◀",
+		Right = "▶",
+		Jump = "JUMP",
+		Collect = "COLLECT",
+	},
+	FeedbackDurationSeconds = 1.2,
+	FeedbackTextColor = Color3.fromRGB(255, 210, 120),
+	BagFullMessage = "Bag full",
+	NoCoreMessage = "No core in range",
+	CollectedMessage = "Collected!",
+	MoveDeadzone = 0.05,
+}
+
+GameConfig.Mobile = mobileConfig
+
+-- Performance Config (T009)
+type PerformanceConfig = {
+	LowEndQualityMax: number,
+	MobileAlwaysReduced: boolean,
+	DisableGlobalShadowsLowEnd: boolean,
+	DisableBloomLowEnd: boolean,
+	DisableCoreLightsLowEnd: boolean,
+	DisableCoreBobbingLowEnd: boolean,
+	CoreFolderName: string,
+	LaserFolderName: string,
+}
+
+local performanceConfig: PerformanceConfig = {
+	LowEndQualityMax = 2,
+	MobileAlwaysReduced = true,
+	DisableGlobalShadowsLowEnd = true,
+	DisableBloomLowEnd = true,
+	DisableCoreLightsLowEnd = true,
+	DisableCoreBobbingLowEnd = false,
+	CoreFolderName = "ActiveCores",
+	LaserFolderName = "SecurityLasers",
+}
+
+GameConfig.Performance = performanceConfig
+
+-- Audio Config (T010)
+type AudioSfxConfig = {
+	Bgm: string,
+	Collect: string,
+	PadEnter: string,
+	Deposit: string,
+	Purchase: string,
+	LaserHum: string,
+	LaserHit: string,
+	SurgeStart: string,
+	Milestone: string,
+	UiClick: string,
+	Summary: string,
+}
+
+type AudioConfig = {
+	SoundGroupName: string,
+	DefaultVolume: number,
+	MutedVolume: number,
+	BgmVolume: number,
+	SfxVolume: number,
+	LaserSfxVolume: number,
+	CollectPitchWindowSeconds: number,
+	CollectPitchStep: number,
+	MaxCollectPitch: number,
+	MusicId: string,
+	SfxIds: AudioSfxConfig,
+	MuteStateText: string,
+	UnmuteStateText: string,
+}
+
+local audioConfig: AudioConfig = {
+	SoundGroupName = "NeonHeistGameAudio",
+	DefaultVolume = 0.6,
+	MutedVolume = 0,
+	BgmVolume = 0.09,
+	SfxVolume = 1,
+	LaserSfxVolume = 0.9,
+	CollectPitchWindowSeconds = 3,
+	CollectPitchStep = 0.08,
+	MaxCollectPitch = 2,
+	MusicId = "",
+	SfxIds = {
+		Bgm = "rbxassetid://133622391043741",
+		Collect = "rbxassetid://1169755927",
+		PadEnter = "rbxassetid://3338693601",
+		Deposit = "rbxassetid://7112275565",
+		Purchase = "rbxassetid://1837768444",
+		LaserHum = "rbxasset://sounds/bass.wav",
+		LaserHit = "rbxassetid://18741159690",
+		SurgeStart = "rbxassetid://7136378143",
+		Milestone = "rbxassetid://1837768444",
+		UiClick = "rbxassetid://6655851046",
+		Summary = "rbxasset://sounds/electronicpingshort.wav",
+	},
+	MuteStateText = "MUTED",
+	UnmuteStateText = "SOUND ON",
+}
+
+GameConfig.Audio = audioConfig
 
 -- Example usage helpers (optional, can be accessed via GameConfig.Core.*)
 -- Example: local maxCores = GameConfig.Core.Spawn.MaxActiveCores

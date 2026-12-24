@@ -1,8 +1,17 @@
 --!strict
+-- DepositZone.luau: auto-created glowing green DepositZone pad. Owns
+-- server-private per-player carry state, weight-penalized walk speed, and
+-- Active-phase banking through PlayerData with streak/milestone integration.
+
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GameConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameConfig"))
+
+local serverRoot = script:FindFirstAncestor("Server") :: Instance
+local Remotes = require(serverRoot:WaitForChild("Remotes"))
+local PlayerData = require(serverRoot:WaitForChild("PlayerData"))
+local ShiftController = require(serverRoot:WaitForChild("ShiftController"))
 
 type CoreRarity = "Common" | "Rare" | "Epic"
 
@@ -23,23 +32,17 @@ type DepositResult = {
 	CashAwarded: number,
 }
 
---[[
-  DepositZone Module
-  Manages the auto-created glowing green DepositZone pad in Workspace,
-  server-private per-player carry state (count, value, max bag size, speed bonus),
-  BagCount / MaxBagSize leaderstat mirroring, weight-penalized walk speed,
-  and banking carried cores into leaderstats.Cash when a player touches the pad.
---]]
-
 local DepositZone = {}
 
--- Server-private carry state per player (never exposed to clients)
 local carryByPlayer: { [Player]: CarryState } = {}
-local hookedPlayers = setmetatable({}, { __mode = "k" }) :: { [Player]: boolean }
+local hookedPlayers: { [Player]: boolean } = {}
+local characterConnections: { [Player]: RBXScriptConnection } = {}
+local padEnterDebounce: { [Player]: number } = {}
 local initialized: boolean = false
 local touchedConnection: RBXScriptConnection? = nil
+local playerAddedConnection: RBXScriptConnection? = nil
+local playerRemovingConnection: RBXScriptConnection? = nil
 
--- Internal: Lazily create and return a player's carry state
 local function getOrCreateCarry(player: Player): CarryState
 	local carry = carryByPlayer[player]
 	if not carry then
@@ -54,7 +57,6 @@ local function getOrCreateCarry(player: Player): CarryState
 	return carry
 end
 
--- Internal: Ensure leaderstats exists for the player
 local function getOrCreateLeaderstats(player: Player): Instance
 	local leaderstats = player:FindFirstChild("leaderstats")
 	if not leaderstats then
@@ -66,7 +68,6 @@ local function getOrCreateLeaderstats(player: Player): Instance
 	return leaderstats
 end
 
--- Internal: Find or create the BagCount IntValue under leaderstats and sync it to carried count
 local function ensureBagCountValue(player: Player): IntValue
 	local carry = getOrCreateCarry(player)
 	local leaderstats = getOrCreateLeaderstats(player)
@@ -88,7 +89,6 @@ local function ensureBagCountValue(player: Player): IntValue
 	return bagCountValue
 end
 
--- Internal: Find or create the MaxBagSize IntValue under leaderstats and sync it to state
 local function ensureMaxBagSizeValue(player: Player): IntValue
 	local carry = getOrCreateCarry(player)
 	local leaderstats = getOrCreateLeaderstats(player)
@@ -110,27 +110,6 @@ local function ensureMaxBagSizeValue(player: Player): IntValue
 	return maxBagSizeValue
 end
 
--- Internal: Find or create the Cash IntValue under leaderstats
-local function ensureCashValue(player: Player): IntValue
-	local leaderstats = getOrCreateLeaderstats(player)
-
-	local cash = leaderstats:FindFirstChild("Cash")
-	if cash and cash:IsA("IntValue") then
-		return cash
-	end
-
-	if cash then
-		cash:Destroy()
-	end
-
-	local cashValue: IntValue = Instance.new("IntValue")
-	cashValue.Name = "Cash"
-	cashValue.Value = GameConfig.StartingCash -- 0 per config
-	cashValue.Parent = leaderstats
-	return cashValue
-end
-
--- Internal: Return the player's current Humanoid when available
 local function getHumanoid(player: Player): Humanoid?
 	local character = player.Character
 	if not character then
@@ -143,7 +122,6 @@ local function getHumanoid(player: Player): Humanoid?
 	return nil
 end
 
--- Internal: Find and reuse Workspace.DepositZone if it is a Part, otherwise create it from config
 local function getOrCreateDepositPad(): Part
 	local existing = workspace:FindFirstChild("DepositZone")
 	if existing and existing:IsA("Part") then
@@ -162,6 +140,7 @@ local function getOrCreateDepositPad(): Part
 	pad.Material = GameConfig.Core.DepositZone.Material
 	pad.Anchored = true
 	pad.CanCollide = true
+	pad.CastShadow = false
 	pad.Parent = workspace
 	return pad
 end
@@ -259,26 +238,114 @@ function DepositZone:addCarriedCore(player: Player, rarity: CoreRarity, cashRewa
 	return { Success = true, Message = nil }
 end
 
+local function readBaseBagSize(bagLevel: number): number
+	local carryConfig = GameConfig.Core.Carry
+	local bagConfig = GameConfig.Upgrades.BagUpgradePad
+	if bagLevel <= 0 then
+		return carryConfig.MaxBagSize
+	end
+	return bagConfig.LevelValues[bagLevel] or carryConfig.MaxBagSize
+end
+
+local function readSpeedBonus(speedLevel: number): number
+	local carryConfig = GameConfig.Core.Carry
+	local speedConfig = GameConfig.Upgrades.SpeedUpgradePad
+	local maxBonus = speedConfig.MaxBaseWalkSpeed - carryConfig.BaseWalkSpeed
+	local bonus = speedLevel * speedConfig.SpeedBonusPerLevel
+	if bonus > maxBonus then
+		bonus = maxBonus
+	end
+	if bonus < 0 then
+		bonus = 0
+	end
+	return bonus
+end
+
+local function getOrCreateNotifyEvent(): RemoteEvent?
+	return Remotes:getEvent("Notify")
+end
+
+local function notifyDeposit(player: Player, result: DepositResult, streakMultiplier: number, milestoneEvents: { any })
+	local notify = getOrCreateNotifyEvent()
+	if notify then
+		notify:FireClient(player, {
+			kind = "Streak",
+			text = string.format(GameConfig.Retention.StreakFormat, streakMultiplier),
+		})
+		for _, event in milestoneEvents do
+			local text = string.format(GameConfig.Retention.MilestoneNotifyFormat, event.Cores, event.BonusCash)
+			notify:FireClient(player, { kind = "Milestone", text = text })
+		end
+	end
+	if result.CashAwarded > 0 and notify then
+		-- Notify kind used by client audio to play the deposit SFX.
+		notify:FireClient(player, { kind = "Deposit", text = "" })
+	end
+end
+
 --[[
-  Public: Bank all carried cores into leaderstats.Cash and reset carry state.
-  - Empty bag is a no-op.
+  Public: Bank all carried cores into PlayerData Cash and reset carry state.
+  - Only allowed while the shift is Active.
+  - Empty bag is a no-op (no streak/milestone/notification).
+  - Clean deposit increments WinStreak and applies min(2.0, 1.0 + 0.25 * streak).
   - State resets synchronously so repeated Touched events cannot double-pay.
 --]]
 function DepositZone:depositCarriedCores(player: Player): DepositResult
+	if not ShiftController:canDeposit() then
+		return { DepositedCores = 0, CashAwarded = 0 }
+	end
+
 	local carry = carryByPlayer[player]
 	if not carry or carry.Count <= 0 then
 		return { DepositedCores = 0, CashAwarded = 0 }
 	end
 
+	if not PlayerData:isReady(player) then
+		PlayerData:waitForProfile(player, 1)
+	end
+	if not PlayerData:isReady(player) or player.Parent == nil then
+		return { DepositedCores = 0, CashAwarded = 0 }
+	end
+
 	local depositedCount: number = carry.Count
-	local awarded: number = carry.TotalValue
+	local baseValue: number = carry.TotalValue
 
-	local cash = ensureCashValue(player)
-	cash.Value += awarded
+	-- Snapshot then reset carry synchronously to prevent double-deposit races.
+	carry.Count = 0
+	carry.TotalValue = 0
+	local bagCount = ensureBagCountValue(player)
+	bagCount.Value = 0
 
-	DepositZone:resetCarriedCores(player)
+	local retentionConfig = GameConfig.Retention
+	local newStreak = PlayerData:getWinStreak(player) + 1
+	PlayerData:setWinStreak(player, newStreak)
+	local multiplier = retentionConfig.BaseMultiplier + retentionConfig.StreakStep * newStreak
+	if multiplier > retentionConfig.MaxMultiplier then
+		multiplier = retentionConfig.MaxMultiplier
+	end
 
-	return { DepositedCores = depositedCount, CashAwarded = awarded }
+	local surgeBonus = 1
+	if ShiftController:isSurgeActive() then
+		local configuredBonus = GameConfig.Shift.SurgeDepositBonus
+		if type(configuredBonus) == "number" and configuredBonus > 0 then
+			surgeBonus = configuredBonus
+		end
+	end
+	local basePayout = math.floor(baseValue * multiplier * surgeBonus)
+	local credited = PlayerData:addCash(player, basePayout, "Deposit")
+
+	local recordResult = ShiftController:recordDeposit(player, depositedCount, baseValue, credited)
+	local milestoneCash = recordResult.MilestoneCash
+
+	DepositZone:updateWalkSpeed(player)
+
+	local result: DepositResult = {
+		DepositedCores = depositedCount,
+		CashAwarded = credited + milestoneCash,
+	}
+	notifyDeposit(player, result, multiplier, recordResult.MilestoneEvents)
+	ShiftController:sendProfileState(player)
+	return result
 end
 
 -- Internal: Reset carry and apply speed once a spawned character's Humanoid is ready
@@ -303,7 +370,13 @@ local function hookPlayer(player: Player)
 	end
 	hookedPlayers[player] = true
 
-	player.CharacterAdded:Connect(function(character: Model)
+	local existing = characterConnections[player]
+	if existing then
+		existing:Disconnect()
+		characterConnections[player] = nil
+	end
+
+	characterConnections[player] = player.CharacterAdded:Connect(function(character: Model)
 		resetForCharacter(player, character)
 	end)
 
@@ -313,11 +386,37 @@ local function hookPlayer(player: Player)
 	end
 end
 
+local function onProfileReady(player: Player, profile: any)
+	if player.Parent == nil then
+		return
+	end
+	local carry = getOrCreateCarry(player)
+	carry.SpeedBonus = readSpeedBonus(profile.SpeedLevel or 0)
+	carry.MaxBagSize = readBaseBagSize(profile.BagLevel or 0)
+	ensureBagCountValue(player)
+	ensureMaxBagSizeValue(player)
+	DepositZone:updateWalkSpeed(player)
+end
+
+local function initializePlayer(player: Player)
+	local carry = getOrCreateCarry(player)
+	carry.Count = 0
+	carry.TotalValue = 0
+	carry.MaxBagSize = GameConfig.Core.Carry.MaxBagSize
+	carry.SpeedBonus = 0
+	local bagCount = ensureBagCountValue(player)
+	bagCount.Value = 0
+	ensureMaxBagSizeValue(player)
+	hookPlayer(player)
+	PlayerData:onProfileReady(player, onProfileReady)
+end
+
 --[[
   Public: Initialize the module (idempotent).
   - Ensures BagCount/MaxBagSize defaults for existing players and new joins.
   - Resets carried cores and restores speed on respawn via CharacterAdded.
-  - Clears carry state when a player leaves.
+  - Applies loaded profile levels/cash on profile-ready.
+  - Clears carry state/connections when a player leaves.
   - Auto-creates/reuses Workspace.DepositZone and connects its Touched handler once.
 --]]
 function DepositZone:init()
@@ -327,32 +426,22 @@ function DepositZone:init()
 	initialized = true
 
 	for _, player: Player in Players:GetPlayers() do
-		local carry = getOrCreateCarry(player)
-		carry.Count = 0
-		carry.TotalValue = 0
-		carry.MaxBagSize = GameConfig.Core.Carry.MaxBagSize
-		carry.SpeedBonus = 0
-		local bagCount = ensureBagCountValue(player)
-		bagCount.Value = 0
-		ensureMaxBagSizeValue(player)
-		hookPlayer(player)
+		initializePlayer(player)
 	end
 
-	Players.PlayerAdded:Connect(function(player: Player)
-		local carry = getOrCreateCarry(player)
-		carry.Count = 0
-		carry.TotalValue = 0
-		carry.MaxBagSize = GameConfig.Core.Carry.MaxBagSize
-		carry.SpeedBonus = 0
-		local bagCount = ensureBagCountValue(player)
-		bagCount.Value = 0
-		ensureMaxBagSizeValue(player)
-		hookPlayer(player)
+	playerAddedConnection = Players.PlayerAdded:Connect(function(player: Player)
+		initializePlayer(player)
 	end)
 
-	Players.PlayerRemoving:Connect(function(player: Player)
+	playerRemovingConnection = Players.PlayerRemoving:Connect(function(player: Player)
+		local connection = characterConnections[player]
+		if connection then
+			connection:Disconnect()
+			characterConnections[player] = nil
+		end
 		carryByPlayer[player] = nil
 		hookedPlayers[player] = nil
+		padEnterDebounce[player] = nil
 	end)
 
 	local pad = getOrCreateDepositPad()
@@ -368,9 +457,48 @@ function DepositZone:init()
 				return
 			end
 
+			if DepositZone:getCarriedCount(player) > 0 then
+				local now = os.clock()
+				local debounceSeconds = GameConfig.Shift.PadEnterDebounceSeconds
+				if type(debounceSeconds) ~= "number" or debounceSeconds < 0 then
+					debounceSeconds = 1.5
+				end
+				local last = padEnterDebounce[player]
+				if not last or now - last >= debounceSeconds then
+					padEnterDebounce[player] = now
+					local notify = getOrCreateNotifyEvent()
+					if notify then
+						notify:FireClient(player, { kind = "PadEnter", text = "" })
+					end
+				end
+			end
+
 			DepositZone:depositCarriedCores(player)
 		end)
 	end
+end
+
+-- Public: Cleanup connections/state (used for teardown/unload hygiene).
+function DepositZone:cleanup()
+	if touchedConnection then
+		touchedConnection:Disconnect()
+		touchedConnection = nil
+	end
+	if playerAddedConnection then
+		playerAddedConnection:Disconnect()
+		playerAddedConnection = nil
+	end
+	if playerRemovingConnection then
+		playerRemovingConnection:Disconnect()
+		playerRemovingConnection = nil
+	end
+	for _, connection in characterConnections do
+		connection:Disconnect()
+	end
+	table.clear(characterConnections)
+	table.clear(carryByPlayer)
+	table.clear(hookedPlayers)
+	table.clear(padEnterDebounce)
 end
 
 return DepositZone
