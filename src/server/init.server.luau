@@ -4,58 +4,82 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GameConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameConfig"))
 
+local Remotes = require(script:WaitForChild("Remotes"))
 local CoreSpawner = require(script:WaitForChild("CoreSpawner"))
-local DepositZone = require(script:WaitForChild("DepositZone"))
 local Environment = require(script:WaitForChild("Environment"))
-local Upgrades = require(script:WaitForChild("Upgrades"))
 local SecurityLasers = require(script:WaitForChild("SecurityLasers"))
+local DepositZone = require(script:WaitForChild("DepositZone"))
+local Upgrades = require(script:WaitForChild("Upgrades"))
+local ShiftController = require(script:WaitForChild("ShiftController"))
+local Monetization = require(script:WaitForChild("Monetization"))
+local PlayerData = require(script:WaitForChild("PlayerData"))
 
--- Initialize CoreSpawner, DepositZone, Environment, Upgrades, and SecurityLasers with config from GameConfig
+-- Dependency-safe initialization order; PlayerData starts loading last so all
+-- profile-ready listeners are registered before any profile resolves.
+Remotes:init()
 CoreSpawner:init()
-DepositZone:init()
 Environment:init()
-Upgrades:init()
 SecurityLasers:init()
+DepositZone:init()
+Upgrades:init()
+ShiftController:init()
+Monetization:init()
+SecurityLasers:setHitHandler(function(player: Player): boolean
+	return ShiftController:onLaserHit(player)
+end)
+PlayerData:init()
 
--- Player join: ensure leaderstats.Cash exists (constitution Principle III: server-authoritative economy)
+-- Player join: ensure leaderstats.Cash exists (server-authoritative economy).
 Players.PlayerAdded:Connect(function(player: Player)
 	local leaderstats = player:FindFirstChild("leaderstats")
 	if not leaderstats then
 		local folder: Instance = Instance.new("Folder")
 		folder.Name = "leaderstats"
 		folder.Parent = player
+		leaderstats = folder
 
 		local cash: Instance = Instance.new("IntValue")
 		cash.Name = "Cash"
-		cash.Value = GameConfig.StartingCash -- 0 per config
+		cash.Value = GameConfig.StartingCash
 		cash.Parent = folder
 	end
 
-	-- Ensure Cash IntValue exists even if already had leaderstats but missing Cash
-	local cashValue = player.leaderstats:FindFirstChild("Cash")
+	local cashValue = leaderstats:FindFirstChild("Cash")
 	if not cashValue then
 		local icash: Instance = Instance.new("IntValue")
 		icash.Name = "Cash"
 		icash.Value = GameConfig.StartingCash
-		icash.Parent = player.leaderstats
+		icash.Parent = leaderstats
 	end
 end)
 
--- Start the spawn loop: attempt to spawn a Core at the configured interval
+-- Server-resolved nearest core collection for touch/mobile controls.
+local collectFunction = Remotes:getFunction("CollectRequest")
+if collectFunction then
+	collectFunction.OnServerInvoke = function(player: Player)
+		local result = CoreSpawner:spawnNearestCollectible(player)
+		local payload = {
+			success = result.Success,
+			message = result.Message,
+			cashAwarded = result.CashAwarded,
+		}
+		local resultEvent = Remotes:getEvent("CollectResult")
+		if resultEvent then
+			resultEvent:FireClient(player, payload)
+		end
+		return payload
+	end
+end
+
+-- Start the spawn loop: normal Common cores at configured interval, or rapid
+-- Epic cores during an active server Epic Core Rain event.
 task.spawn(function()
 	while true do
-		task.wait(GameConfig.Core.Spawn.SpawnIntervalSeconds) -- 3 seconds
-
-		-- Try to spawn a Common Core (can be randomized or weighted later)
-		local result = CoreSpawner:spawnCore("Common")
-
-		if result.Part then
-			-- Could log or track spawn success
-			local metadata: any = result.Metadata
-			-- print(`[CoreSpawner] Spawned {metadata.Rarity} Core at {metadata.Position}`)
-		end
+		task.wait(CoreSpawner:getSpawnInterval())
+		CoreSpawner:spawnNext()
 	end
 end)
 
--- Print confirmation
-print(`[NeonHeist] CoreSpawner initialized. MaxActiveCores={GameConfig.Core.Spawn.MaxActiveCores}, SpawnInterval={GameConfig.Core.Spawn.SpawnIntervalSeconds}s, Radius={GameConfig.Core.Spawn.SpawnRadiusStuds}stud`)
+print(
+	`[NeonHeist] CoreSpawner initialized. MaxActiveCores={GameConfig.Core.Spawn.MaxActiveCores}, SpawnInterval={GameConfig.Core.Spawn.SpawnIntervalSeconds}s, Radius={GameConfig.Core.Spawn.SpawnRadiusStuds}stud`
+)

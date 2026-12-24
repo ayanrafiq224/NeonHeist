@@ -344,6 +344,7 @@ local function configureBaseplate()
 		basePart.Color = baseplateConfig.Color
 		basePart.Material = baseplateConfig.Material
 		basePart.Reflectance = baseplateConfig.Reflectance
+		basePart.CastShadow = false
 		return
 	end
 
@@ -360,6 +361,7 @@ local function configureBaseplate()
 	baseplate.Color = baseplateConfig.Color
 	baseplate.Material = baseplateConfig.Material
 	baseplate.Reflectance = baseplateConfig.Reflectance
+	baseplate.CastShadow = false
 	baseplate.Parent = workspace
 end
 
@@ -373,6 +375,7 @@ local function configureSpawnLocation()
 	local spawnSurface = existing :: BasePart
 	spawnSurface.Color = spawnConfig.Color
 	spawnSurface.Material = spawnConfig.Material
+	spawnSurface.CastShadow = false
 
 	if spawnConfig.HideDecals then
 		for _, child in spawnSurface:GetChildren() do
